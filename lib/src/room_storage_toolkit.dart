@@ -3,8 +3,6 @@ import 'dart:typed_data';
 
 import 'package:meshagent/meshagent.dart';
 
-import 'regex_search.dart';
-
 const int defaultRoomStorageToolkitMaxLength = 20000;
 
 class RoomStorageToolkit extends Toolkit {
@@ -315,6 +313,7 @@ class _GrepRoomFileTool extends _RoomStorageTool {
         _optionalNonNegativeInt(arguments['before'], field: 'before') ?? 0;
     final after =
         _optionalNonNegativeInt(arguments['after'], field: 'after') ?? 0;
+    final pattern = RegExp(rawPattern);
 
     return config.withRoom(selectedRoom, (room) async {
       final content = await room.storage.download(selectedPath);
@@ -326,9 +325,9 @@ class _GrepRoomFileTool extends _RoomStorageTool {
       }
       final text = utf8.decode(content.data, allowMalformed: true);
       return TextContent(
-        text: await _grepText(
+        text: _grepText(
           text,
-          pattern: rawPattern,
+          pattern: pattern,
           offset: offset,
           before: before,
           after: after,
@@ -637,39 +636,42 @@ String _sliceText(String text, {required int offset, required int maxLength}) {
   return '$sliced\n... truncated at $end of ${text.length} characters ...';
 }
 
-Future<String> _grepText(
+String _grepText(
   String text, {
-  required String pattern,
+  required RegExp pattern,
   required int offset,
   required int before,
   required int after,
   required int maxLength,
-}) async {
-  if (text.length > 8 * 1024 * 1024) {
-    throw ArgumentError('regular expression input limit exceeded');
-  }
+}) {
   final lines = text.split('\n');
-  final matches = await regexMatchingIndices(pattern, lines);
-  final selectedLines = <int>[];
-  var lastEnd = -1;
-  for (final index in matches.skip(offset)) {
-    var start = index - before < 0 ? 0 : index - before;
-    if (start <= lastEnd) start = lastEnd + 1;
+  final selectedLines = <int>{};
+  var matchCount = 0;
+  for (var index = 0; index < lines.length; index += 1) {
+    if (!pattern.hasMatch(lines[index])) {
+      continue;
+    }
+    if (matchCount < offset) {
+      matchCount += 1;
+      continue;
+    }
+    matchCount += 1;
+    final start = index - before < 0 ? 0 : index - before;
     final end = index + after >= lines.length
         ? lines.length - 1
         : index + after;
     for (var line = start; line <= end; line += 1) {
       selectedLines.add(line);
     }
-    if (end > lastEnd) lastEnd = end;
   }
   if (selectedLines.isEmpty) {
     return 'No matches found.';
   }
 
+  final sorted = selectedLines.toList()..sort();
   final buffer = StringBuffer();
   var previous = -2;
-  for (final index in selectedLines) {
+  for (final index in sorted) {
     if (previous >= 0 && index != previous + 1) {
       buffer.writeln('--');
     }
