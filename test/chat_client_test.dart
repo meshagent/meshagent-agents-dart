@@ -364,9 +364,15 @@ void main() {
       ),
     );
 
+    final snapshot = session.messages;
+    final view = session.messageView;
+    expect(view, hasLength(2));
+    expect(() => view.clear(), throwsUnsupportedError);
     client.openThread(session.threadPath, reloadIfOpen: true);
     await Future<void>.delayed(Duration.zero);
     expect(session.messages, isEmpty);
+    expect(view, isEmpty);
+    expect(snapshot, hasLength(2));
 
     client.handleAgentMessage(
       TurnStart(
@@ -390,6 +396,7 @@ void main() {
     );
     client.handleAgentMessage(ThreadLoaded(threadId: session.threadPath));
 
+    expect(view, session.messages);
     expect(session.messages[0].message, isA<TurnStart>());
     expect(session.messages[0].createdAt, DateTime.utc(2026, 5, 28, 16, 11));
     expect(session.messages[1].message, isA<AgentTextContentDelta>());

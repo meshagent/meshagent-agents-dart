@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:meshagent/meshagent.dart';
@@ -1407,6 +1408,12 @@ class ChatThreadSession extends ChangeEmitter {
   String? _lastCompletedTurnId;
   String? _lastAgentMessageType;
   DateTime? _lastAgentMessageAt;
+
+  /// Read-only live view for consumers that incrementally drain session events.
+  /// Use [messages] when a snapshot of the list is needed.
+  late final List<AgentMessageEvent> messageView = UnmodifiableListView(
+    _messages,
+  );
 
   List<AgentMessageEvent> get messages =>
       List<AgentMessageEvent>.unmodifiable(_messages);
